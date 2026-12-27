@@ -19,14 +19,16 @@ const tools = new Set(
 function classify(name, input) {
   if (name === 'Bash' || name === 'PowerShell') {
     const cmd = clean(input.command, 512)
+    if (/^(?:echo|printf|write-host|write-output)\s/i.test(cmd)) return name
     if (
-      /\b(pytest|unittest|vitest|jest|playwright test|go test|cargo test|dotnet test|node --test|(?:npm|yarn|pnpm|bun) (run )?test)\b/i.test(
+      /\b(pytest|unittest|vitest|jest|rspec|invoke-pester|playwright test|go test|cargo test|dotnet test|deno test|node --test|(?:npm|yarn|pnpm|bun) (run )?test)\b/i.test(
         cmd,
       )
     )
       return 'Test'
-    if (/\b(?:npm run|pnpm|yarn|bun run|dotnet|cargo|go) build\b/i.test(cmd)) return 'Build'
-    if (/\b(?:eslint|ruff check|prettier|lint)\b/i.test(cmd)) return 'Lint'
+    if (/\b(?:(?:npm|pnpm|yarn|bun)(?: run)?|dotnet|cargo|go|deno|vite|next) build\b/i.test(cmd))
+      return 'Build'
+    if (/\b(?:eslint|ruff check|prettier|cargo clippy|lint)\b/i.test(cmd)) return 'Lint'
     if (/^(?:git|gh)\s/.test(cmd)) return 'Git'
   }
   return tools.has(name) ? name : name?.startsWith?.('mcp__') ? 'Integration' : 'Tool'
@@ -49,18 +51,22 @@ function tasks(name, i) {
   if (name === 'TodoWrite' && Array.isArray(i.todos))
     return {
       reset: true,
-      tasks: i.todos
-        .slice(0, 40)
-        .map((task, k) => ({
-          id: 'todo' + k,
-          subject: clean(task?.content),
-          status: status(task?.status),
-        })),
+      tasks: i.todos.slice(0, 40).map((task, k) => ({
+        id: 'todo' + k,
+        subject: clean(task?.content),
+        status: status(task?.status),
+      })),
     }
   if (name === 'TaskCreate') return { tasks: [{ subject: clean(i.subject), status: 'pending' }] }
   if (name === 'TaskUpdate')
     return {
-      tasks: [{ id: clean(String(i.taskId), 32), subject: clean(i.subject), status: status(i.status) }],
+      tasks: [
+        {
+          id: clean(String(i.taskId), 32),
+          subject: clean(i.subject),
+          status: i.status ? status(i.status) : undefined,
+        },
+      ],
     }
   return {}
 }
@@ -126,7 +132,9 @@ export function accept(s, r) {
         (result?.filePath && result?.structuredPatch ? (result.type ? 'Write' : 'Edit') : 'Tool')
       if (tool === 'SubagentHandback' && !b.is_error) continue
       const kind =
-        b.is_error || result?.interrupted || result?.exitCode > 0
+        b.is_error ||
+        result?.interrupted ||
+        (Number.isFinite(Number(result?.exitCode)) && Number(result.exitCode) !== 0)
           ? 'error'
           : result?.backgroundTaskId
             ? 'background'

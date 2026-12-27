@@ -8,8 +8,10 @@ export const esc = (s) =>
 export const tag = (mode) =>
   activeModes.has(mode) ? 'working' : mode === 'error' ? 'error' : mode === 'input' ? 'alert' : 'idle'
 const note = (str, id = 'alert') => '<div class="notice">' + icon(id, 18) + esc(str) + '</div>'
-const row = (text, sub, ico = 'clock', css = '', suffix = '') =>
-  '<div class="row ' +
+const row = (text, sub, ico = 'clock', css = '', suffix = '', at = null) =>
+  (at
+    ? '<button data-replay-at="' + at + '" title="Replay from ' + esc(stamp(at)) + '" class="moment row '
+    : '<div class="row ') +
   css +
   '"><i>' +
   icon(ico, 17) +
@@ -19,7 +21,7 @@ const row = (text, sub, ico = 'clock', css = '', suffix = '') =>
   (sub ? '<small>' + esc(sub) + '</small>' : '') +
   '</div>' +
   suffix +
-  '</div>'
+  (at ? icon('replay', 14) + '</button>' : '</div>')
 const empty = (str) => '<p>' + esc(str) + '</p>'
 const h = (s) => '<h3>' + esc(s) + '</h3>'
 const metrics = (items) =>
@@ -79,6 +81,7 @@ function events(list, hidden, solo = false, max = 100) {
         ico,
         ok ? 'good' : error ? 'fail' : '',
         time,
+        e.t,
       )
     })
     .join('')
@@ -147,6 +150,7 @@ function settings(opts, online, count, unavailable, remote, touch, locked) {
     toggle('labels', 'Nameplates') +
     toggle('large', 'Large labels') +
     toggle('reduced', 'Reduce motion') +
+    toggle('conserve', 'Save power when idle') +
     (locked
       ? empty('The PC has hidden project names, file names and task text.')
       : toggle('masked', 'Privacy mode')) +
@@ -168,22 +172,41 @@ function settings(opts, online, count, unavailable, remote, touch, locked) {
         '<button class="primary" data-do="unlink">' +
         icon('close', 16) +
         ' Disconnect phone</button>'
-      : '<button class="primary" data-do="phone">' +
+      : '<button class="primary" data-do="mini">' +
+        icon('mini', 17) +
+        ' Toggle mini monitor</button>' +
+        '<button class="primary" data-do="phone">' +
         icon('phone', 17) +
         ' Connect phone</button>' +
         h('Local connection') +
         row(
-          online ? 'Claude Code · Watching' : unavailable ? 'Could not read logs' : 'Disconnected',
+          !online
+            ? 'Disconnected'
+            : unavailable === 'missing'
+              ? 'Waiting for Claude Code'
+              : unavailable
+                ? 'Could not read logs'
+                : count
+                  ? 'Claude Code · Watching'
+                  : 'Waiting for activity',
           online
             ? count + (count === 1 ? ' recent session' : ' recent sessions') + ' · local only'
             : 'Open Start Sidecar.cmd to reconnect.',
           'activity',
-          online ? 'good' : 'fail',
+          online && !unavailable ? 'good' : 'fail',
         ) +
         empty(
           'Sidecar reads recent Claude Code records on this PC. Counts cover the loaded window of each transcript. A quiet desk means no new event was recorded for two minutes.',
         ) +
         '') +
+    '<button class="primary" data-do="alerts">' +
+    icon('bell', 16) +
+    ' Alerts' +
+    (remote ? '' : ' & notifications') +
+    '</button>' +
+    (!remote
+      ? '<button class="primary secondary" data-do="demo">' + icon('play', 16) + ' Try the demo</button>'
+      : '') +
     h('Attention signals') +
     empty(
       'Questions and tool failures come from the session log. Permission popups need the optional notification hook in the README. Respond inside Claude Code.',
@@ -201,6 +224,10 @@ function settings(opts, online, count, unavailable, remote, touch, locked) {
           ['← ↑ ↓ →', 'Look around in Walk mode'],
           ['Space', 'Pause or resume replay'],
           ['O', 'Switch overhead view'],
+          ['R', 'Recap recent work'],
+          ['N', 'See live alerts'],
+          ['/', 'Search recent activity'],
+          ['M', 'Toggle mini monitor'],
           ['H', 'Hide or show controls'],
           ['F', 'Toggle full screen'],
           ['Esc', 'Return to the office'],
@@ -246,7 +273,10 @@ export function panel(key, ctx) {
   if (!session)
     return [
       'Claude Code',
-      empty('Start a Claude Code session on this PC. The office will pick it up automatically.'),
+      empty('Start a Claude Code session on your PC. The office will pick it up automatically.') +
+        (!ctx.remote
+          ? '<button data-do="demo" class="primary">' + icon('play', 16) + ' Try the demo</button>'
+          : ''),
     ]
   const { team, all, stats, tasks, working } = data
   const heading =
@@ -265,7 +295,7 @@ export function panel(key, ctx) {
   const footer = partial
     ? h('About these counts') +
       empty(
-        'This is a recent window, not a lifetime total. Large transcripts and tool payloads are trimmed locally.',
+        'Counts cover the recent records loaded on your PC. Large transcripts and tool payloads are trimmed locally.',
       )
     : ''
   if (key === 'team')
@@ -285,6 +315,19 @@ export function panel(key, ctx) {
     ]
   if (key === 'board') {
     const inferred = tasks.some((t) => t.inferred)
+    const done = tasks.filter((t) => t.status === 'completed').length
+    const progress =
+      !inferred && tasks.length
+        ? '<div class="completion"><span>' +
+          done +
+          ' of ' +
+          tasks.length +
+          ' tasks complete</span><progress max="' +
+          tasks.length +
+          '" value="' +
+          done +
+          '" aria-label="Completed tasks"></progress></div>'
+        : ''
     const grouped = ['in_progress', 'pending', 'completed']
       .map((state, j) => {
         const filtered = tasks.filter((t) => t.status === state)
@@ -319,6 +362,7 @@ export function panel(key, ctx) {
         (inferred
           ? empty('No task list recorded. Showing worker status instead.')
           : empty('From successful Claude task and to-do tool calls.')) +
+        progress +
         grouped +
         h('Confirmed file edits') +
         delta(stats) +
@@ -327,13 +371,31 @@ export function panel(key, ctx) {
     ]
   }
   if (key === 'activity') {
-    const shown = all.filter(
-      (e) =>
-        filter === 'All' ||
-        (filter === 'Edits' && writes.has(e.tool)) ||
-        (filter === 'Tests' && e.tool === 'Test') ||
-        (filter === 'Errors' && e.kind === 'error'),
-    )
+    const limit = ctx.limit || 100
+    const terms = (ctx.query || '').trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const shown = all
+      .filter(
+        (e) =>
+          filter === 'All' ||
+          (filter === 'Edits' && writes.has(e.tool)) ||
+          (filter === 'Tests' && e.tool === 'Test') ||
+          (filter === 'Errors' && e.kind === 'error'),
+      )
+      .filter((e) => {
+        if (!terms.length) return true
+        const text = [
+          e.worker.name,
+          e.tool,
+          action(e, e.worker.agent),
+          e.kind,
+          opts.masked ? '' : e.file,
+          opts.masked ? '' : e.subject,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+        return terms.every((term) => text.includes(term))
+      })
     const buttons = ['All', 'Edits', 'Tests', 'Errors']
       .map(
         (f) =>
@@ -346,8 +408,14 @@ export function panel(key, ctx) {
         '<div class="filters">' +
         buttons +
         '</div>' +
-        empty('Newest first · ' + Math.min(100, shown.length) + ' of ' + shown.length + ' events') +
-        events(shown, opts.masked) +
+        empty('Newest first · ' + Math.min(limit, shown.length) + ' of ' + shown.length + ' events') +
+        (shown.length ? '<p class="assist">Select an event to replay that moment.</p>' : '') +
+        events(shown, opts.masked, false, limit) +
+        (shown.length > limit
+          ? '<button class="primary secondary" data-do="more">Show ' +
+            Math.min(100, shown.length - limit) +
+            ' older events</button>'
+          : '') +
         footer,
     ]
   }
@@ -396,6 +464,15 @@ export function panel(key, ctx) {
       ]) +
       h('Latest events') +
       events(list, opts.masked, true, 8) +
+      (list.length
+        ? '<button class="primary secondary" data-do="person-events" data-name="' +
+          esc(w.name) +
+          '">' +
+          icon('activity', 16) +
+          ' All activity for ' +
+          esc(w.name) +
+          '</button>'
+        : '') +
       h('Confirmed file edits') +
       delta(w) +
       changed(list, opts.masked) +

@@ -1,4 +1,8 @@
 const icons = {
+  mini: 'M3 4h18v16H3zM11 11h7v6h-7zM6 7l3 3M6 10h3V7',
+  recap: 'M5 4h14v17H5zM8 2v4m7-4v4M8 10h8m-8 4h5m-5 4h7',
+  copy: 'M8 8h12v13H8ZM4 16H3V3h12v1',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM16 16l5 5',
   phone: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4M11 19h2',
   camera:
     'M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',

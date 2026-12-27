@@ -252,7 +252,16 @@ export function office(canvas, actions) {
     { passive: false },
   )
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || mode !== 'walk' || drawer) return
+    if (
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      mode !== 'walk' ||
+      drawer ||
+      e.target?.matches?.('input,select,textarea') ||
+      document.querySelector('dialog[open]')
+    )
+      return
     if (
       [
         'KeyW',
@@ -389,17 +398,31 @@ export function office(canvas, actions) {
     camera.updateMatrixWorld()
   }
   const linkGate = document.getElementById('linkGate')
+  let interacted = performance.now()
+  const wake = () => {
+    interacted = performance.now()
+  }
+  for (const type of ['pointerdown', 'wheel', 'keydown', 'resize', 'focus'])
+    window.addEventListener(type, wake, { passive: true })
   function tick(ms) {
     requestAnimationFrame(tick)
-    const fps = settings.reduced
-      ? 12
-      : settings.quality === 'eco'
-        ? 20
-        : settings.quality === 'sharp' || mode === 'walk' || drag
-          ? 60
-          : 30
+    const idle =
+      settings.conserve &&
+      !drag &&
+      (mode === 'office' || mode === 'desk' || mode === 'board') &&
+      ms - interacted > 20000 &&
+      seats.every((w) => ['idle', 'off', 'quiet'].includes(w.mode))
+    const fps = idle
+      ? 10
+      : settings.reduced
+        ? 12
+        : settings.quality === 'eco'
+          ? 20
+          : settings.quality === 'sharp' || mode === 'walk' || drag
+            ? 60
+            : 30
     if (document.hidden || !linkGate.hidden || ms - last < 1000 / fps - 1.4) return
-    const dt = Math.min(0.095, (ms - last) * 0.001)
+    const dt = Math.min(idle ? 0.125 : 0.095, (ms - last) * 0.001)
     last = ms
     time += dt
     const d = new Date()
@@ -467,6 +490,7 @@ export function office(canvas, actions) {
     },
     mode(next, i = -1) {
       resetTouch()
+      wake()
       mode = next
       focus = i
       hover = -1

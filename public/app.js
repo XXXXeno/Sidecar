@@ -2,6 +2,19 @@ import { remote, readState, leave, lost, isClosed } from './sync.js'
 import { installIcons, icon } from './icons.js'
 import { Roster, action, role, dateTime, stamp, ago, colors, replayOf, frameAt } from './model.js'
 import { panel, esc, tag } from './panels.js'
+import {
+  afterCheckpoint,
+  checkpoint,
+  overview,
+  readMarks,
+  recap,
+  recapText,
+  saveMark,
+} from './insights.js'
+import { recapPanel, inboxPanel, sessionRows } from './review.js'
+import { askAlerts, desktopAlerts, permission } from './alerts.js'
+import { demoSession } from './demo.js'
+import { miniMonitor } from './mini.js'
 
 const $ = (id) => document.getElementById(id)
 const controls = [
@@ -12,6 +25,7 @@ const controls = [
   ['team', 'Team', 'team'],
   ['board', 'Board', 'board'],
   ['activity', 'Activity', 'activity'],
+  ['recap', 'Recap', 'recap'],
 ]
 installIcons()
 $('dock').innerHTML = controls
@@ -40,6 +54,9 @@ camerasButton.id = 'nav-cameras'
 camerasButton.dataset.nav = 'cameras'
 camerasButton.innerHTML = icon('camera', 21) + '<span>Views</span>'
 $('nav-office').after(camerasButton)
+const counter = document.createElement('b')
+counter.hidden = true
+$('nav-recap').append(counter)
 const quick = document.createElement('div')
 quick.id = 'mobileSummary'
 $('trail').prepend(quick)
@@ -50,11 +67,42 @@ const opts = {
   labels: true,
   masked: false,
   time: 'auto',
+  notifications: 'off',
+  conserve: true,
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
 }
 try {
   Object.assign(opts, JSON.parse(localStorage.getItem('sidecar-preferences') || '{}'))
 } catch {}
+let storage
+try {
+  storage = remote ? sessionStorage : localStorage
+} catch {}
+let marks = readMarks(storage)
+let inbox = overview([], Date.now()),
+  reviewScope = '',
+  undoReview,
+  permissionError = false
+const popups = remote ? null : desktopAlerts(jumpTo)
+const mini = remote
+  ? null
+  : miniMonitor({
+      button: $('mini'),
+      notice: notify,
+      pulse() {
+        if (!pending) {
+          clearTimeout(nextPoll)
+          poll()
+        }
+      },
+      select({ go, id }) {
+        if (document.querySelector('dialog[open]')) return
+        setQuiet(false)
+        if (id) showWorker(id)
+        else if (go === 'office') navigate('office')
+        else openDrawer(go)
+      },
+    })
 const blank = () => ({
   team: [],
   all: [],
@@ -76,6 +124,7 @@ let view = 'office',
   who = '',
   back = '',
   filter = 'All',
+  eventLimit = 100,
   seats = [],
   data = blank(),
   online = false,
@@ -104,6 +153,123 @@ const labels = [0, 1, 2, 3, 4].map((i) => {
   return b
 })
 const hidden = () => opts.masked || source.restricted
+const currentMark = () => (!replay && session ? marks.get(session.id) : null)
+const sessionName = () =>
+  hidden() ? 'Local session' : session?.title || session?.project || 'Claude Code'
+const report = () => recap(data, reviewScope || (currentMark() ? 'since' : 'request'), currentMark(), now)
+function updateSignals() {
+  const count = online ? inbox.attention.length : 0
+  const bell = $('alerts')
+  const badge = bell.querySelector('b')
+  badge.hidden = !count
+  badge.textContent = count > 99 ? '99+' : String(count)
+  bell.title = count ? count + ' waiting · View alerts' : 'Alerts across sessions (N)'
+  bell.classList.toggle('waiting', !!count)
+  bell.classList.toggle('chosen', drawer === 'alerts')
+  bell.setAttribute('aria-expanded', String(drawer === 'alerts'))
+  const attention = $('attention')
+  attention.hidden = !quiet || !count
+  if (!attention.hidden)
+    updateHTML(
+      attention,
+      icon('bell', 17) + count + (count === 1 ? ' live alert' : ' live alerts') + icon('right', 16),
+    )
+  const newCount = afterCheckpoint(data.all, currentMark()).length
+  counter.hidden = !newCount
+  counter.textContent = newCount > 99 ? '99+' : String(newCount)
+  $('nav-recap').title = newCount ? newCount + ' new events since review' : 'Recap (R)'
+  $('tryDemo').hidden = !!session || !apiReady || !!drawer || remote || view !== 'office'
+}
+if (!remote)
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'sidecar-reviews') {
+      marks = readMarks(storage)
+      undoReview = null
+      reviewScope = ''
+      updateSignals()
+      if (drawer === 'recap') updatePanel(true)
+    }
+    if (e.key === 'sidecar-preferences') {
+      try {
+        const next = JSON.parse(e.newValue || '{}')
+        if (['off', 'prompts', 'issues', 'all'].includes(next.notifications)) {
+          opts.notifications = next.notifications
+          if (opts.notifications === 'off') popups.close()
+          if (drawer === 'alerts') updatePanel(true)
+        }
+      } catch {}
+    }
+  })
+function updateSessionRows() {
+  const el = $('sessionRows')
+  if (el && !$('sessions').hidden)
+    updateHTML(el, sessionRows(inbox, pinned, $('findSession')?.value || ''))
+}
+function jumpTo(item) {
+  if (!item || !source.sessions.some((s) => s.id === item.sessionId)) return
+  replay = null
+  pinned = item.sessionId
+  closeDrawer(false)
+  closeSessions()
+  view = 'office'
+  setQuiet(false)
+  app?.mode(view)
+  render(true)
+  if (data.team.some((w) => w.id === item.workerId)) showWorker(item.workerId)
+}
+function startDemo() {
+  if (remote) return
+  closeSessions()
+  closeDrawer(false)
+  view = 'office'
+  app?.mode(view)
+  replay = replayOf(demoSession())
+  replay.position = replay.frames.find((f) => f.at >= replay.frames[0].at + 65000).clock
+  playControls()
+  render(true)
+}
+function seekTo(t) {
+  if (!session || !Number.isFinite(t)) return
+  const target = replay || replayOf(session)
+  const frame = target.frames.find((f) => f.at === t)
+  if (!frame) return
+  replay = target
+  replay.position = frame.clock
+  replay.playing = false
+  closeDrawer(false)
+  view = 'office'
+  app?.mode(view)
+  playControls()
+  render(true)
+}
+async function copyRecap() {
+  const text = recapText(report(), sessionName(), hidden())
+  try {
+    await navigator.clipboard.writeText(text)
+    notify('Recap copied', 2400)
+  } catch {
+    if (remote && (isClosed() || !online)) return
+    const el = $('copySheet')
+    el.querySelector('textarea').value = text
+    el.showModal()
+    el.querySelector('textarea').select()
+  }
+}
+$('copySheet').querySelector('button').onclick = () => $('copySheet').close()
+$('copySheet').addEventListener('close', () => {
+  $('copySheet').querySelector('textarea').value = ''
+})
+function review(undo = false) {
+  if (replay || !session || !online) return
+  const prev = currentMark()
+  const next = undo ? undoReview?.prior : checkpoint(data.all)
+  undoReview = undo ? null : { id: session.id, prior: prev }
+  const persisted = saveMark(storage, marks, session.id, next)
+  reviewScope = next ? 'since' : ''
+  updateSignals()
+  updatePanel(true)
+  if (!persisted) notify('Review point lasts until you reload this page')
+}
 let sharePhone
 if (!remote) {
   import('./share.js').then(({ sharing }) => {
@@ -134,7 +300,8 @@ function notify(message, ms = 4500) {
 function banner() {
   const e = $('banner')
   let message = notice
-  if (!online && !replay) message = 'Disconnected · Reopen Start Sidecar.cmd to reconnect'
+  if (replay?.session.demo) message = 'Demo · Sample activity'
+  else if (!online && !replay) message = 'Disconnected · Reopen Start Sidecar.cmd to reconnect'
   else if (source.issue)
     message =
       source.issue === 'missing'
@@ -158,6 +325,7 @@ function setQuiet(v) {
   $('quietExit').hidden = !v
   $('joystick').hidden = !!drawer || view !== 'walk' || v
   wake()
+  updateSignals()
   banner()
 }
 function wake() {
@@ -390,6 +558,9 @@ function updateNav() {
   $('walkHelp').hidden = view !== 'walk' || !!drawer
   $('live').classList.toggle('on', !replay)
   $('live').classList.toggle('off', !online || !!source.issue)
+  document.body.classList.toggle('demo', !!replay?.session.demo)
+  $('replay').querySelector('span').textContent = replay?.session.demo ? 'Demo' : 'Replay'
+  updateSignals()
   $('liveText').textContent = !online ? 'Offline' : source.issue ? 'Waiting' : 'Live'
   $('replay').classList.toggle('on', !!replay)
   $('live').setAttribute('aria-pressed', String(!replay))
@@ -397,7 +568,9 @@ function updateNav() {
   $('replay').disabled = !session
   $('player').hidden = !replay
   $('selection').textContent = replay
-    ? 'Session replay'
+    ? replay.session.demo
+      ? 'Demo · Sample data'
+      : 'Session replay'
     : pinned && session
       ? hidden()
         ? 'Pinned session'
@@ -405,6 +578,7 @@ function updateNav() {
       : 'Auto-follow'
   $('sessionTitle').textContent =
     session && !hidden() && (!pinned || replay) ? session.title || session.project : ''
+  updateHTML($('select').querySelector('i'), icon(pinned && !replay ? 'pin' : 'folder', 18))
   $('select').classList.toggle('hasContext', !!$('sessionTitle').textContent)
   $('select').title =
     session && !hidden()
@@ -414,29 +588,68 @@ function updateNav() {
 function updatePanel(reset = false) {
   if (!drawer) return
   const outer = $('panelBody')
-  const key = drawer + who + filter
+  const key =
+    drawer +
+    who +
+    filter +
+    reviewScope +
+    (session?.id || '') +
+    (drawer === 'settings' ? source.sessions.length + ':' + source.issue : '')
   if (key === panelKey && drawer === 'settings' && !reset) return
-  const [title, html] = panel(drawer, {
-    data,
-    now,
-    session,
-    opts: source.restricted ? { ...opts, masked: true } : opts,
-    remote,
-    locked: source.restricted,
-    touch: touch || compact.matches,
-    online,
-    count: source.sessions.length,
-    issue: source.issue,
-    who,
-    filter,
-    replaying: !!replay,
-  })
+  const [title, html] =
+    drawer === 'alerts'
+      ? inboxPanel(inbox, {
+          remote,
+          single: source.single,
+          now: Date.now(),
+          online,
+          notifications: permission(),
+          preference: opts.notifications,
+          permissionError,
+        })
+      : drawer === 'recap' && session
+        ? recapPanel(report(), {
+            mark: currentMark(),
+            masked: hidden(),
+            replaying: !!replay,
+            undo: undoReview?.id === session.id,
+            heading: sessionName(),
+            online,
+          })
+        : panel(drawer, {
+            data,
+            now,
+            session,
+            opts: source.restricted ? { ...opts, masked: true } : opts,
+            remote,
+            locked: source.restricted,
+            touch: touch || compact.matches,
+            online,
+            count: source.sessions.length,
+            issue: source.issue,
+            who,
+            filter,
+            query: $('activityQuery').value,
+            limit: eventLimit,
+            replaying: !!replay,
+          })
+  $('logSearch').hidden = drawer !== 'activity' || !session
+  $('activityQuery').placeholder = hidden() ? 'Find a worker or action' : 'Find a file, worker or action'
   $('panelTitle').textContent = title
   $('back').hidden = drawer !== 'desk'
   if (panelKey !== key || reset) outer.scrollTop = 0
   panelKey = key
   const scroll = outer.scrollTop
+  // Avoid replacing a native selector while the user is interacting with it.
+  if (!reset && drawer === 'alerts' && document.activeElement?.id === 'notifyLevel') return
+  const focus = outer.contains(document.activeElement) ? document.activeElement : null
+  const actionId = focus?.dataset?.do,
+    scopeId = focus?.dataset?.scope
   updateHTML(outer, html)
+  if (focus && !focus.isConnected && (actionId || scopeId))
+    outer
+      .querySelector(actionId ? '[data-do="' + actionId + '"]' : '[data-scope="' + scopeId + '"]')
+      ?.focus({ preventScroll: true })
   outer.scrollTop = scroll
 }
 function render(force = false) {
@@ -445,6 +658,8 @@ function render(force = false) {
     replay?.session || source.sessions.find((s) => s.id === pinned) || source.sessions[0] || null
   if (next?.id !== lastSession) {
     roster = new Roster()
+    reviewScope = ''
+    undoReview = null
     lastSession = next?.id
     if (drawer === 'desk') closeDrawer(false)
     if (pinned && next && next.id !== pinned) pinned = ''
@@ -453,6 +668,8 @@ function render(force = false) {
   const key = [etag, online, session?.id, replay ? now : Math.floor(now / 1000), who, opts.masked].join()
   if (!force && lastContext === key) return
   lastContext = key
+  inbox = overview(source.sessions, Date.now(), hidden())
+  if (!$('sessions').hidden) updateSessionRows()
   data = session ? roster.build(session, now, replay ? now : Infinity, hidden()) : blank()
   const chosen = data.team.find((w) => w.id === who)
   const visible = data.team.slice(0, 3)
@@ -476,6 +693,15 @@ function render(force = false) {
       w.detail = ''
     }
   }
+  mini?.refresh({
+    data,
+    heading: sessionName(),
+    now,
+    inbox,
+    online,
+    mode: replay?.session.demo ? 'Demo' : replay ? 'Replay' : 'Live',
+    reduced: opts.reduced,
+  })
   app?.show(seats, data.tasks, data.stats, data.team, now)
   trail()
   updateNav()
@@ -491,11 +717,14 @@ function render(force = false) {
   if (remote && !$('linkGate').hidden) return
   document.title =
     (replay
-      ? 'Replay'
+      ? replay.session.demo
+        ? 'Demo'
+        : 'Replay'
       : !online
         ? 'Offline'
-        : alert
-          ? alert.label
+        : inbox.attention.length
+          ? inbox.attention[0].label +
+            (inbox.attention.length > 1 ? ' (+' + (inbox.attention.length - 1) + ')' : '')
           : data.working.length
             ? data.working.length + ' working'
             : 'Office quiet') + ' · Sidecar'
@@ -525,6 +754,8 @@ function clearRemote() {
   closeSessions()
   closeDrawer(false)
   $('sessions').replaceChildren()
+  $('copySheet').close()
+  $('copySheet').querySelector('textarea').value = ''
   updateHTML($('panelBody'), '')
   clearTimeout(noticeTimer)
   notice = ''
@@ -543,13 +774,15 @@ async function poll() {
       if (!r.ok) throw Error('Local reader unavailable')
       const next = await r.json()
       const latest = next.sessions[0]?.last
-      if (replay && seen && latest > seen && Date.now() - latest < 10000) {
+      if (replay && latest > seen && Date.now() - latest < 10000 && (seen || apiReady)) {
         replay = null
         pinned = ''
         notify('New Claude Code activity · Back to live')
       }
       seen = latest || seen
       source = next
+      if (!remote)
+        popups.refresh(overview(next.sessions, Date.now(), true), Date.now(), opts.notifications)
       etag = r.headers.get('etag')
     }
     if (!online && drawer === 'settings') panelKey = ''
@@ -563,6 +796,10 @@ async function poll() {
     online = false
   }
   try {
+    if (!apiReady && !remote && location.hash === '#demo') {
+      history.replaceState(null, '', '/')
+      startDemo()
+    }
     apiReady = true
     render()
     appReady()
@@ -578,46 +815,36 @@ function showSessions() {
     return
   }
   closeDrawer()
-  const list = source.sessions
-    .map((s, i) => {
-      const name = hidden() ? 'Session ' + (i + 1) : s.title || s.project
-      const sub = [
-        hidden() ? '' : s.title ? s.project : '',
-        dateTime(s.last),
-        s.workers.length + ' ' + (s.workers.length === 1 ? 'desk' : 'workers'),
-      ]
-        .filter(Boolean)
-        .join(' · ')
-      return (
-        '<button class="' +
-        (pinned === s.id ? 'current' : '') +
-        '" data-session="' +
-        s.id +
-        '">' +
-        icon(pinned === s.id ? 'check' : 'folder', 17) +
-        '<span class="clip"><b>' +
-        esc(name) +
-        '</b><small>' +
-        esc(sub) +
-        '</small></span></button>'
-      )
-    })
-    .join('')
   el.innerHTML =
+    '<div class="sessionSearch">' +
+    icon('search', 16) +
+    '<input type="search" placeholder="Find a session" aria-label="Find a session" id="findSession" autocomplete="off" spellcheck="false" /><button class="round" id="dismissSessions" title="Close sessions" aria-label="Close sessions">' +
+    icon('close', 17) +
+    '</button></div>' +
     '<button data-session="" class="' +
     (!pinned ? 'current' : '') +
     '">' +
     icon('target', 18) +
-    '<span class="clip"><b>Auto-follow</b><small>Switch to the most recently active session</small></span>' +
+    '<span class="clip"><b>Auto-follow</b><small>Follow the most recently active session</small></span>' +
     (!pinned ? icon('check', 17) : '') +
-    '</button><h3>Recent sessions</h3>' +
-    (list || '<div class="empty">No session records yet.</div>')
+    '</button>' +
+    (!remote
+      ? '<button data-do="demo">' +
+        icon('play', 17) +
+        '<span class="clip"><b>Try the demo</b><small>Explore a sample session</small></span></button>'
+      : '') +
+    '<h3>Recent sessions</h3><div id="sessionRows"></div>'
   el.hidden = false
+  $('findSession').oninput = updateSessionRows
+  $('dismissSessions').onclick = closeSessions
+  updateSessionRows()
   el.scrollTop = 0
   $('select').setAttribute('aria-expanded', 'true')
+  if (!touch) $('findSession').focus({ preventScroll: true })
 }
 function closeSessions() {
   $('sessions').hidden = true
+  $('sessions').replaceChildren()
   $('select').setAttribute('aria-expanded', 'false')
 }
 $('select').onclick = showSessions
@@ -640,12 +867,15 @@ function focusDesk(i) {
 function openDrawer(key) {
   closeSessions()
   setQuiet(false)
+  if (key === 'recap' && drawer !== 'recap') reviewScope = ''
   if (key !== 'desk') {
     who = ''
     back = ''
     inspection = -1
   }
   drawer = key
+  $('activityQuery').value = ''
+  eventLimit = 100
   filter = 'All'
   panelKey = ''
   $('side').hidden = false
@@ -661,6 +891,7 @@ function closeDrawer(draw = true) {
   who = ''
   inspection = -1
   back = ''
+  $('activityQuery').value = ''
   $('side').hidden = true
   document.body.classList.remove('drawer')
   app?.drawer(false)
@@ -679,7 +910,7 @@ function showWorker(id) {
 }
 function navigate(id) {
   if (!id) return
-  if (['team', 'board', 'activity', 'settings', 'cameras'].includes(id)) {
+  if (['team', 'board', 'activity', 'settings', 'cameras', 'alerts', 'recap'].includes(id)) {
     if (drawer === id) closeDrawer()
     else openDrawer(id)
     return
@@ -690,16 +921,49 @@ function navigate(id) {
   app?.mode(view)
   render(true)
 }
+$('activityQuery').oninput = () => {
+  eventLimit = 100
+  updatePanel(true)
+}
 $('dock').onclick = (e) => navigate(e.target.closest('[data-nav]')?.dataset.nav)
 $('settings').onclick = () => navigate('settings')
+$('alerts').onclick = () => navigate('alerts')
+$('attention').onclick = () => navigate('alerts')
+$('tryDemo').onclick = startDemo
 $('brief').onclick = () => (data.alerts.length ? showWorker(data.alerts[0].id) : navigate('activity'))
 $('close').onclick = () => closeDrawer()
 $('back').onclick = () => openDrawer(back || 'team')
 $('space').addEventListener('click', (e) => {
   const b = e.target.closest('button')
+  if (b?.dataset.jump) jumpTo({ sessionId: b.dataset.jump, workerId: b.dataset.person })
+  if (b?.dataset.replayAt) seekTo(Number(b.dataset.replayAt))
+  if (b?.dataset.scope) {
+    reviewScope = b.dataset.scope
+    updatePanel(true)
+  }
+  if (b?.dataset.do === 'demo') startDemo()
+  if (b?.dataset.do === 'history') openDrawer('activity')
+  if (b?.dataset.do === 'more') {
+    eventLimit += 100
+    updatePanel()
+  }
+  if (b?.dataset.do === 'person-events') {
+    openDrawer('activity')
+    $('activityQuery').value = b.dataset.name
+    updatePanel(true)
+  }
+  if (b?.dataset.do === 'mark') review()
+  if (b?.dataset.do === 'undo-review') review(true)
+  if (b?.dataset.do === 'copy') copyRecap()
+  if (b?.dataset.do === 'alerts') navigate('alerts')
+  if (b?.dataset.do === 'mini') {
+    closeDrawer()
+    mini?.toggle()
+  }
   if (b?.dataset.worker) showWorker(b.dataset.worker)
   if (b?.dataset.filter) {
     filter = b.dataset.filter
+    eventLimit = 100
     updatePanel(true)
   }
   if (b?.dataset.do === 'quiet') setQuiet(true)
@@ -723,9 +987,20 @@ $('space').addEventListener('click', (e) => {
     } else navigate(name)
   }
 })
-$('panelBody').addEventListener('change', (e) => {
+$('panelBody').addEventListener('change', async (e) => {
   const el = e.target,
     key = el.dataset.option
+  if (el.id === 'notifyLevel' && !remote) {
+    const value = el.value
+    el.disabled = true
+    permissionError = value !== 'off' && !(await askAlerts())
+    opts.notifications = permissionError ? 'off' : value
+    if (opts.notifications === 'off') popups.close()
+    el.disabled = false
+    applyOptions()
+    if (drawer === 'alerts') updatePanel(true)
+    return
+  }
   if (!Object.hasOwn(opts, key)) return
   opts[key] = el.type === 'checkbox' ? el.checked : el.value
   applyOptions()
@@ -797,7 +1072,10 @@ setInterval(() => {
   lastRender = ms
   if (replay?.playing && !document.hidden) {
     replay.position = Math.min(replay.length, replay.position + dt * replay.speed)
-    if (replay.position >= replay.length) replay.playing = false
+    if (replay.position >= replay.length) {
+      if (replay.session.demo) replay.position = 0
+      else replay.playing = false
+    }
     playControls()
   }
   if (apiReady) render()
@@ -815,7 +1093,7 @@ document.onfullscreenchange = () => {
   $('full').innerHTML = icon(document.fullscreenElement ? 'collapse' : 'expand')
 }
 window.addEventListener('keydown', (e) => {
-  if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || $('pairing')?.open) return
+  if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') {
     if (quiet) setQuiet(false)
     else if (!$('sessions').hidden) closeSessions()
@@ -824,6 +1102,15 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (e.target.matches('input,select,textarea')) return
+  if (e.key === '/') {
+    e.preventDefault()
+    if (drawer !== 'activity') openDrawer('activity')
+    $('activityQuery').focus()
+    return
+  }
+  if (e.code === 'KeyR') navigate('recap')
+  if (e.code === 'KeyN') navigate('alerts')
+  if (e.code === 'KeyM') mini?.toggle()
   if (e.code === 'KeyO') {
     navigate('office')
     opts.angle = opts.angle === 'above' ? 'front' : 'above'

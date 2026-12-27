@@ -11,6 +11,7 @@
     <link rel="icon" href="/logo.svg" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/mobile.css" />
+    <link rel="stylesheet" href="/review.css" />
     <link
       rel="preload"
       href="/vendor/manrope-latin-wght-normal.woff2"
@@ -51,6 +52,24 @@
           </button>
         </div>
         <button
+          id="mini"
+          data-icon="mini"
+          aria-pressed="false"
+          aria-label="Mini monitor"
+          title="Mini monitor (M)"
+          class="pill round"
+          hidden
+        ></button>
+        <button
+          id="alerts"
+          class="pill round"
+          title="Alerts across sessions (N)"
+          aria-label="Alerts"
+          aria-expanded="false"
+        >
+          <i data-icon="bell"></i><b hidden></b>
+        </button>
+        <button
           id="phone"
           class="pill round"
           aria-label="Connect phone"
@@ -76,6 +95,7 @@
       <div id="joystick" aria-label="Walk joystick"><span></span></div>
       <div id="sessions" class="panel" hidden></div>
       <div id="banner" role="status" hidden></div>
+      <button id="attention" class="pill" hidden></button>
       <button id="quietExit" class="pill" hidden>Show controls</button>
       <section id="linkGate" hidden>
         <img src="/logo.svg" alt="" />
@@ -87,6 +107,9 @@
         <div id="walkHelp" class="pill" hidden>
           W A S D &nbsp; Move &nbsp; · &nbsp; Drag to look &nbsp; · &nbsp; Esc to return
         </div>
+        <button id="tryDemo" class="pill" hidden>
+          <i data-icon="play" data-size="16"></i> Try the demo
+        </button>
         <button id="brief" hidden></button>
         <div id="player" class="pill" hidden>
           <button id="play" aria-label="Pause" data-icon="pause"></button>
@@ -104,8 +127,26 @@
           <h2 id="panelTitle"></h2>
           <button id="close" class="round" aria-label="Close panel" data-icon="close"></button>
         </div>
+        <div id="logSearch" hidden>
+          <i data-icon="search" data-size="16"></i
+          ><input
+            type="search"
+            id="activityQuery"
+            placeholder="Find a file, worker or action"
+            aria-label="Search activity"
+            spellcheck="false"
+            autocomplete="off"
+            maxlength="128"
+          />
+        </div>
         <div id="panelBody"></div>
       </aside>
+      <dialog id="copySheet" aria-labelledby="copyTitle" class="panel">
+        <h2 id="copyTitle">Copy recap</h2>
+        <p>Select the text and use Copy on this device.</p>
+        <textarea spellcheck="false" readonly aria-label="Recap text"></textarea>
+        <button class="primary">Done</button>
+      </dialog>
     </main>
     <script type="module" src="/entry.js"></script>
   </body>

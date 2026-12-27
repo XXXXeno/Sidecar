@@ -43,10 +43,22 @@ function token() {
   return randomBytes(32).toString('base64url')
 }
 
+// Preserve same-file and same-task counts without passing path-derived IDs
+// or user-chosen task IDs through a restricted feed.
+function anonymousIds(prefix) {
+  const ids = new Map()
+  return (key) => {
+    if (key == null) return undefined
+    if (!ids.has(key)) ids.set(key, prefix + (ids.size + 1))
+    return ids.get(key)
+  }
+}
 // Restrict the data on the PC before serializing it for another device.
 export function mobileView(data, { names, all }) {
   let sessions = all ? data.sessions : data.sessions.slice(0, 1)
-  if (!names)
+  if (!names) {
+    const file = anonymousIds('file-')
+    const task = anonymousIds('item-')
     sessions = sessions.map((s) => ({
       id: s.id,
       last: s.last,
@@ -57,7 +69,7 @@ export function mobileView(data, { names, all }) {
         agent: w.agent,
         partial: w.partial,
         role: w.agent ? 'Subagent' : 'Claude',
-        model: w.model,
+        model: '',
         title: '',
         project: 'Local project',
         events: w.events.map(({ t, kind, tool, duration, plus, minus, fileId, reset, tasks }) => ({
@@ -67,12 +79,13 @@ export function mobileView(data, { names, all }) {
           duration,
           plus,
           minus,
-          fileId,
+          fileId: file(fileId),
           reset,
-          tasks: tasks?.map(({ id, status }) => ({ id, status, subject: 'Task' })),
+          tasks: tasks?.map(({ id, status }) => ({ id: task(id), status, subject: 'Task' })),
         })),
       })),
     }))
+  }
   return { ready: true, issue: data.issue, sessions, restricted: !names, single: !all }
 }
 

@@ -28,7 +28,11 @@ if (!(await running()))
 const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA]
   .map((d) => d + '\\Microsoft\\Edge\\Application\\msedge.exe')
   .find((f) => fs.existsSync(f))
-const page = process.argv.includes('--phone') ? url + '/#phone' : url
+const page = process.argv.includes('--phone')
+  ? url + '/#phone'
+  : process.argv.includes('--demo')
+    ? url + '/#demo'
+    : url
 if (edge && !process.argv.includes('--browser')) run(edge, ['--app=' + page, '--window-size=1180,820'])
 else if (process.platform === 'win32') run('rundll32.exe', ['url.dll,FileProtocolHandler', page])
 else run(process.platform === 'darwin' ? 'open' : 'xdg-open', [page])

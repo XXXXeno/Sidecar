@@ -13,6 +13,7 @@ process.stdin.on('end', () => {
       permission_prompt: 'permission',
       agent_needs_input: 'question',
       elicitation_dialog: 'question',
+      elicitation_url_dialog: 'question',
       idle_prompt: 'idle',
     }[event.notification_type]
     const id = event.session_id

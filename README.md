@@ -1,18 +1,46 @@
 # Sidecar
 
-A local 3D office for watching Claude Code. Claude has the center desk. Subagents use the side desks, and the team list includes workers who don't fit on screen. Click a worker to inspect their assignment, actions and confirmed edits.
+Watch Claude Code work in a little 3D office. Claude takes the center desk, subagents work beside it, and a bell lights up when a session needs you. Click a worker to inspect its assignment, recent tools and confirmed edits.
 
-![Sidecar showing a synthetic session in the office](docs/office.png)
+[Download Sidecar for Windows, macOS or Linux](https://github.com/XXXXeno/Sidecar/archive/refs/heads/main.zip) · [Connect an iPhone](#watch-on-iphone) · [Privacy](#privacy)
 
-See the [iPhone preview](docs/iphone.png). Both previews use test records. The app opens in **Live** mode and never seeds your history with example work.
+![Three animated workers editing a gallery, searching the project and running tests in Sidecar](docs/office.webp)
 
-## Start on Windows
+[Still image](docs/office.png) · [Recap preview](docs/recap.png) · [iPhone preview](docs/iphone.png)
 
-Double-click **Start Sidecar.cmd**. Move the window to your monitor and press **F** for full screen. Sidecar prefers an Edge app window and falls back to the default browser. The launcher checks the local Codex runtime first, then uses Node.js on PATH. Node 22 or newer is required. No package installation, Claude API key, GitHub account or internet connection is needed to run the office.
+The previews use synthetic records. Sidecar opens in **Live** mode. It reads local activity and leaves your projects, Claude settings and transcripts alone.
 
-If you prefer a browser tab, run `node launch.js --browser`. For a foreground server with diagnostics, run `node server.js` here, then open [the office](http://127.0.0.1:47831/). Stop the foreground server with Ctrl+C. The Windows launcher reuses an existing listener and shuts down a server it started after five minutes without a connected display.
+## Get started
 
-Start a regular Claude Code task on this computer. Sidecar picks up new records within a few seconds. **Auto-follow** switches to the most recently active session. Open the folder selector to pin a session. **Live** resets auto-follow. **Replay** animates the captured history of the selected session. Pauses between events are compressed, and you can scrub, step, pause and change speed. Fresh live work takes priority over a replay.
+1. Download and extract the ZIP. Keep the files together. You need [Node.js](https://nodejs.org/) 22 or newer. On Windows, the launchers also look for the Node runtime bundled with Codex.
+2. On Windows, double-click **Start Sidecar.cmd**. For a tour before you start a task, open **Try demo.cmd**. On macOS or Linux, run `node launch.js` or `node launch.js --demo` in the extracted folder.
+3. Use Claude Code as usual on the same computer. Within a few seconds the office follows the latest session. Choose a session from the folder menu to pin it. **Live** resumes auto-follow.
+
+No dependency install, Claude API key or cloud account is needed. The demo loops through an example edit, a failed check, a retry and a question. It never writes to your logs or triggers a desktop notification. New Claude activity takes you back to live work.
+
+To use a browser tab, run `node launch.js --browser`. To see server messages, run `node server.js` and open [the local office](http://127.0.0.1:47831/). Stop a foreground server with Ctrl+C. The launcher reuses a running server. A server it started shuts down after five minutes without a connected display once phone sharing is off.
+
+## While you work
+
+<img src="docs/mini.png" width="320" align="right" alt="Mini monitor with three live workers and shortcuts to the board, activity and recap" />
+
+**Keep a small window nearby.** Press **M** to toggle the mini monitor. In browsers with [Document Picture-in-Picture](https://developer.mozilla.org/en-US/docs/Web/API/Document_Picture-in-Picture_API), it floats above your editor. Other browsers open a regular popup. Select a worker to inspect the desk in the main window.
+
+**See what needs you.** Press **N** or click the bell. Prompts and recent failures across sessions stay visible even when a different session is pinned. Select one to jump to the relevant desk. Respond in Claude Code.
+
+**Choose when to be interrupted.** Desktop alerts start off. Choose a level in the bell panel to receive [browser notifications](https://developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static) for questions, errors or finished replies. They omit file names and task text. Keep Sidecar running. Permission dialogs can require the [optional hook](#optional-permission-notifications).
+
+<br clear="right" />
+
+## Catch up after a break
+
+- **Before you leave**, press **R** and choose **Mark reviewed**. The Recap badge counts new events for that session. You can undo the most recent mark in the panel.
+- **When you return**, choose **Since review** to see confirmed edits, recorded line changes, failures and the latest test, build and lint results. You can also review the latest request, the last 15 minutes or all loaded records.
+- **Inspect a change** by clicking a result or file. The office pauses at that moment in replay. Press **Space** to continue, scrub the timeline or step one event at a time. Replay compresses long gaps.
+- **Find a specific action** with **/**. Search by worker, tool, file or outcome. For example, try `test failed` or `Scout read`. Search covers all loaded events. Use **Show older events** for more results.
+- **Copy recap** puts a plain-text summary on your clipboard. Turn on Privacy mode first to omit project and file names. If the browser restricts clipboard access, Sidecar shows selectable text.
+
+![Recap showing successful checks, a previous failure and confirmed edits](docs/recap.png)
 
 ## Watch on iPhone
 
@@ -22,7 +50,7 @@ Sidecar runs in Safari while Claude Code stays on the PC. You can watch activity
 2. On Windows, double-click **Connect iPhone.cmd** or select the phone icon in Sidecar. If the window is narrow, use **Settings → Connect phone**.
 3. Choose the connection that reaches your phone. Sidecar follows the latest session by default. Clear **Show names and task text** to strip identifying labels on the PC. Select **Include other recent sessions** only if you want to browse history on the phone.
 4. Click **Show pairing code**. On iPhone, [open Camera in Photo mode, point it at the code and tap the link](https://support.apple.com/en-ie/guide/iphone/iphe8bda8762/27/ios/27). Keep the code and link private. The invitation works once and expires in five minutes.
-5. Keep the Safari tab open. Tap a worker for details, swipe to orbit, pinch to zoom or try **Views → Walk** and use the thumbstick. Swipe down on a panel heading to dismiss it. Rotate the phone for a wide view of the room.
+5. Keep the Safari tab open. Tap a worker for details, swipe to orbit, pinch to zoom or try **Views → Walk** and use the thumbstick. Swipe down on a panel heading to dismiss it. Rotate the phone for a wide view of the room. Use **Recap** and the bell to review the sessions you shared. Keep the tab visible for live updates.
 
 Use **Stop sharing** on the PC or **Settings → Disconnect phone** on the phone when finished. Sharing expires after 15 minutes without an update from the phone or 12 hours in total. Closing the Safari tab can discard its pairing. Start a fresh code to reconnect.
 
@@ -39,7 +67,7 @@ Use **Stop sharing** on the PC or **Settings → Disconnect phone** on the phone
 - **Director** moves between workers and the full room. **Lounge** shows resting agents and the studio cat.
 - **Team** lists agents for the selected session. The nicknames are assigned locally. Additional workers can be brought to a desk by selecting them.
 - **Board** shows task and to-do updates, confirmed changed files and recorded line counts. Without a task list, it shows worker statuses. **Activity** filters recent events by edits, tests and errors.
-- **Settings** controls lighting, graphics, motion, labels and privacy. Use Eco for a lower GPU load. A tall display shows a recent-activity strip in Office view.
+- **Settings** controls lighting, graphics, motion, labels and privacy. Eco limits rendering to 20 fps. Save power when idle lowers it to 10 fps after 20 seconds without interaction in a quiet office. A tall display shows a recent-activity strip in Office view.
 - **1**, **2**, **3** inspect the center, left and right desks. **H** toggles ambient view. **Space** toggles replay. **Esc** dismisses the current view. Use **F** for full screen.
 
 ## What the office can see
@@ -56,7 +84,7 @@ Counts reflect a **recent window**. At startup the reader samples up to 8 MiB pe
 - **Show pairing code** starts a separate listener on the selected private IPv4 address at port 47832. It accepts only devices on that subnet. Only the paired device can read the activity feed. Other devices on the subnet can load the static phone page. The phone cannot start sharing or send notification hooks.
 - The feed uses [authenticated encryption](https://doc.libsodium.org/secret-key_cryptography/secretbox) with a fresh key in the QR link's [URL fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment). The page removes the fragment and keeps pairing credentials in tab session storage for reloads. The initial page and scripts travel over HTTP. A network attacker could modify those files, so only pair on a trusted network. Never publish or forward a pairing link.
 - Browser data contains short session titles, project and file names, task labels, tool categories, outcomes and timestamps. Code, raw message bodies, thinking text, shell commands and tool output are excluded. The patch counter reads diff lines locally and forwards counts only.
-- Turn on **Privacy mode** before sharing your screen. It hides names of projects, files and tasks, and custom roles. This changes what is shown on screen. Use the phone sharing options to limit which data leaves the PC. Only display preferences are stored in browser local storage. Transcripts remain in the Claude Code directory.
+- Turn on **Privacy mode** before sharing your screen. It hides names of projects, files and tasks, and custom roles. This changes what is shown on screen. Use the phone sharing options to limit which data leaves the PC. Browser local storage holds preferences and up to 40 desktop review points. A review point contains an opaque session ID, an event time and a count. Phone review points stay in the paired tab and clear on disconnect. Transcripts remain in the Claude Code directory.
 - The app does not edit your Claude settings, tasks, projects or transcripts. Keep personal data and locally generated hook snippets out of version control.
 
 ## Optional permission notifications
@@ -75,11 +103,13 @@ The hook forwards only the session identifier and a fixed notification category 
 - **Disconnected** — reopen the launcher. If a display was suspended for several minutes, refresh it after the server starts.
 - **Activity monitor without 3D** — check that WebGL 2 and graphics acceleration are available in your browser. Use an up-to-date Edge or Chrome window.
 - **The launcher cannot find Node** — install Node.js 22+ or point PATH at an existing Node runtime.
+- **Mini monitor won't open** — use the button in the desktop browser and check whether popups are blocked. The floating mode depends on browser support.
+- **Counts look different from a full project log** — reports reflect the selected range of loaded events. One failed test command and a successful rerun both count. The latest result appears alongside the totals.
 
 ## Development
 
 - `node --test tests/*.test.js` runs parser, replay, server and pairing tests with no dependencies.
-- `node tests/browser.cjs` runs an optional browser test with Playwright and Edge on Windows or Playwright Chromium elsewhere. Both browser tests use synthetic, temporary logs.
-- `node tests/phone-browser.cjs` also needs Playwright WebKit. It pairs over an isolated loopback adapter and exercises the iPhone layout, live updates, rotation, touch controls, replay and disconnection.
+- `npm run test:browser` runs four optional integration tests with Playwright, WebKit and either Edge on Windows or Playwright Chromium elsewhere. To prepare a development checkout, use `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium webkit`.
+- Run `node tests/review-browser.cjs` for the review and alert flows or `node tests/mini-browser.cjs` for the second window. The browser tests use temporary synthetic logs. The phone test pairs over an isolated loopback adapter.
 - `monitor/` reads and normalizes logs. `server.js` serves the local app. `public/model.js` derives statuses and playback, `public/app.js` manages controls, and the scene modules construct the room and animate the characters.
 - Bundled [Three.js r174](public/vendor/THREE-LICENSE.txt) includes RoundedBoxGeometry with a local import. [Manrope](public/vendor/MANROPE-LICENSE.txt) is from @fontsource-variable/manrope 5.2.5. Phone pairing uses [qrcode-generator 2.0.4](public/vendor/QRCODE-LICENSE.txt) and [TweetNaCl.js 1.0.3](public/vendor/TWEETNACL-LICENSE.txt) packaged as local modules. Third-party license notices travel with the assets.

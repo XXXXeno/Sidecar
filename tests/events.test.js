@@ -114,6 +114,31 @@ test('only successful task changes affect the project board', () => {
   )
   assert.equal(summarize(todo.events).tasks[0].subject, 'Test')
 })
+test('renaming a task does not reset its progress', () => {
+  const s = parse(
+    call('TaskUpdate', 'start', { taskId: '7', subject: 'Old', status: 'in_progress' }),
+    done('start', 2),
+    call('TaskUpdate', 'edit', { taskId: '7', subject: 'New' }, 3),
+    done('edit', 4),
+  )
+  assert.deepEqual(summarize(s.events).tasks, [{ id: '7', subject: 'New', status: 'in_progress' }])
+})
+test('recognizes additional test tools, failure codes and build commands without exposing command lines', () => {
+  const s = parse(
+    call('PowerShell', 'a', { command: 'Invoke-Pester private' }),
+    done('a', 10, false, { exitCode: -1 }),
+    call('Bash', 'b', { command: 'pnpm run build' }, 11),
+    done('b', 13),
+    call('Bash', 'c', { command: 'echo npm test' }, 14),
+    call('Bash', 'd', { command: 'cargo clippy' }, 15),
+  )
+  assert.deepEqual(
+    s.events.map((e) => e.tool),
+    ['Test', 'Test', 'Build', 'Build', 'Bash', 'Lint'],
+  )
+  assert.equal(s.events[1].kind, 'error')
+  assert.doesNotMatch(JSON.stringify(s), /Invoke-Pester|private|pnpm|echo|clippy/)
+})
 test('replay is chronological, compresses gaps, and does not expose future edits', () => {
   const main = parse(call('Edit', 'w', { file_path: 'secret.js' }), done('w', 300000))
   const session = { workers: [main] },

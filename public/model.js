@@ -159,7 +159,14 @@ export function status(events, now, agent) {
   if (!last) return out('off', 'Standing by')
   if (['done', 'idle'].includes(last.kind)) return out('idle', agent ? 'Done' : 'Idle')
   if (['question', 'permission'].includes(last.kind) && elapsed < 1800000)
-    return out('input', last.kind === 'permission' ? 'Permission' : 'Needs input')
+    return out(
+      'input',
+      last.kind === 'permission'
+        ? 'Needs permission'
+        : last.tool === 'ExitPlanMode'
+          ? 'Review plan'
+          : 'Needs input',
+    )
   if (elapsed >= 120000) return out('quiet', 'No update')
   if (last.kind === 'error') return out('error', action(last, agent), last.file)
   if (last.kind === 'call')
@@ -197,6 +204,7 @@ export function summarize(events) {
       else
         tasks.set(task.id, {
           ...task,
+          status: task.status || tasks.get(task.id)?.status || 'pending',
           subject: task.subject || tasks.get(task.id)?.subject || 'Task ' + task.id,
         })
     }

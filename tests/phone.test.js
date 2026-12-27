@@ -117,17 +117,18 @@ test('a restricted feed removes descriptive text before transfer and retains edi
           {
             id: 'a',
             role: 'Secret role',
+            model: 'claude-Secret',
             title: 'Secret assignment',
             events: [
               {
                 kind: 'ok',
                 tool: 'Edit',
                 file: 'Secret.js',
-                fileId: '01',
+                fileId: 'Secret path identifier',
                 t: 1,
                 plus: 3,
                 subject: 'Secret title',
-                tasks: [{ id: '1', subject: 'Secret task' }],
+                tasks: [{ id: 'Secret id', subject: 'Secret task' }],
               },
             ],
           },

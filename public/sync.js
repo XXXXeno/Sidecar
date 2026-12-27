@@ -16,6 +16,7 @@ function clearCredentials() {
   credentials = null
   try {
     sessionStorage.removeItem(storedKey)
+    sessionStorage.removeItem('sidecar-reviews')
   } catch {}
 }
 function gate(title, text, retry = false) {
@@ -77,6 +78,7 @@ export async function connect() {
   library = (await import('./vendor/tweetnacl.js')).default
   // A suspended tab should not present a stale desk as live when it wakes.
   function cover() {
+    document.getElementById('copySheet')?.close()
     if (!closed) gate('Reconnecting', 'Checking the link to your computer…')
   }
   document.addEventListener('visibilitychange', () => {
