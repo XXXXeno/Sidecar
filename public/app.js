@@ -313,7 +313,7 @@ function banner() {
   const e = $('banner')
   let message = notice
   if (replay?.session.demo) message = 'Demo · Sample activity'
-  else if (!online && !replay) message = 'Disconnected · Reopen Start Sidecar.cmd to reconnect'
+  else if (!online && !replay) message = 'Disconnected · Reopen Sidecar to reconnect'
   else if (source.issue)
     message =
       source.issue === 'missing'

@@ -118,7 +118,7 @@ export function sharing(opts) {
             : '<p>Point your iPhone camera at the code and tap the link. Keep the code private.</p><canvas id="pairCode" aria-label="One-use phone invitation"></canvas>') +
           '<div id="pairTimer"></div><button class="primary" id="pairStop">Stop sharing</button>' +
           (!paired
-            ? '<details><summary>Phone won’t connect?</summary><small>Check that your phone is on the same home network. Guest Wi-Fi and Windows Firewall can block this connection. See the phone section in README.md.</small><button id="copyPair">Copy one-use link</button></details>'
+            ? '<details><summary>Phone won’t connect?</summary><small>Check that your phone is on the same home network. Guest Wi-Fi and Windows Firewall can block this connection. See the iPhone section of the Sidecar guide on GitHub.</small><button id="copyPair">Copy one-use link</button></details>'
             : '<small>Sharing ends after 15 minutes without a phone update, or after 12 hours.</small>')
         if (!paired) {
           draw($('pairCode'), s.qr)

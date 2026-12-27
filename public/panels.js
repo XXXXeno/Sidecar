@@ -198,7 +198,7 @@ function settings(opts, online, count, unavailable, remote, touch, locked, scree
                   : 'Waiting for activity',
           online
             ? count + (count === 1 ? ' recent session' : ' recent sessions') + ' · local only'
-            : 'Open Start Sidecar.cmd to reconnect.',
+            : 'Reopen Sidecar on this PC to reconnect.',
           'activity',
           online && !unavailable ? 'good' : 'fail',
         ) +

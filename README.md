@@ -2,7 +2,9 @@
 
 Watch Claude Code work in a little 3D office. Claude takes the center desk, subagents work beside it, and a bell lights up when a session needs you. Click a worker to inspect its assignment, recent tools and confirmed edits.
 
-[Download Sidecar for Windows, macOS or Linux](https://github.com/XXXXeno/Sidecar/archive/refs/heads/main.zip) · [Connect an iPhone](#watch-on-iphone) · [Privacy](#privacy)
+**[Download Sidecar.exe for Windows x64](https://github.com/XXXXeno/Sidecar/releases/latest/download/Sidecar.exe)** · [All releases](https://github.com/XXXXeno/Sidecar/releases) · [macOS or Linux](#run-from-source) · [Connect an iPhone](#watch-on-iphone)
+
+Double-click **Sidecar.exe** to open the office. The Windows download includes the runtime and graphics. No installer, terminal or API key is required.
 
 ![Three animated workers editing a gallery, searching the project and running tests in Sidecar](docs/office.webp)
 
@@ -10,11 +12,26 @@ Watch Claude Code work in a little 3D office. Claude takes the center desk, suba
 
 The previews use synthetic records. Sidecar opens in **Live** mode. It reads local activity and leaves your projects, Claude settings and transcripts alone.
 
-## Get started
+## Windows quick start
 
-1. Download and extract the ZIP. Keep the files together. You need [Node.js](https://nodejs.org/) 22 or newer. On Windows, the launchers also look for the Node runtime bundled with Codex.
-2. On Windows, double-click **Start Sidecar.cmd**. For a tour before you start a task, open **Try demo.cmd**. On macOS or Linux, run `node launch.js` or `node launch.js --demo` in the extracted folder.
-3. Use Claude Code as usual on the same computer. Within a few seconds the office follows the latest session. Choose a session from the folder menu to pin it. **Live** resumes auto-follow.
+1. Save **[Sidecar.exe](https://github.com/XXXXeno/Sidecar/releases/latest/download/Sidecar.exe)** somewhere convenient on a 64-bit Windows 10 or 11 PC. Double-click it. The first launch takes a few seconds.
+2. Start a local Claude Code session. The room follows your latest session automatically. For a tour without Claude, choose **Settings → Try the demo**.
+3. Right-click the orange Sidecar robot near the clock to open another view, connect an iPhone, start the demo, open a browser tab or quit. Look under the hidden icons arrow if necessary.
+
+Sidecar opens an Edge app window when available and otherwise uses your default browser. Closing the window lets the reader exit after five minutes without a connected display if phone sharing is off. **Quit Sidecar** in the tray stops the reader and phone link immediately. Launching the EXE again reuses any running local reader.
+
+### Verify, update or remove
+
+- The Windows executable is **unsigned**. Download it from this repository's [Releases](https://github.com/XXXXeno/Sidecar/releases) page. Compare `Get-FileHash .\Sidecar.exe -Algorithm SHA256` in PowerShell with the [published checksum](https://github.com/XXXXeno/Sidecar/releases/latest/download/Sidecar.exe.sha256) for that version.
+- The EXE unpacks and verifies its application files in `%LOCALAPPDATA%\Sidecar\app` (about 88 MiB per build). It leaves your Claude installation alone. It doesn't register a service or start with Windows.
+- To update, choose **Quit Sidecar** and replace the EXE with the new download. If you used the source launcher first, close all Sidecar windows and let the old reader exit before opening the new version.
+- To remove it, quit Sidecar and delete the EXE and its Sidecar app cache. If you configured a notification hook, remove the Sidecar hook from your Claude settings too. Browser preferences are separate.
+
+## Run from source
+
+1. [Download the source ZIP](https://github.com/XXXXeno/Sidecar/archive/refs/heads/main.zip) and extract it. Keep the files together. The source version needs [Node.js](https://nodejs.org/) 22 or newer.
+2. On macOS or Linux, run `node launch.js` or `node launch.js --demo` in the extracted folder. Windows users running from source can double-click **Start Sidecar.cmd** or **Try demo.cmd**. The scripts also look for the runtime bundled with Codex.
+3. Use Claude Code on the same computer. Choose a session from the folder menu to pin it. **Live** resumes auto-follow.
 
 No dependency install, Claude API key or cloud account is needed. The demo loops through an example edit, a failed check, a retry and a question. It never writes to your logs or triggers a desktop notification. New Claude activity takes you back to live work.
 
@@ -49,7 +66,7 @@ To use a browser tab, run `node launch.js --browser`. To see server messages, ru
 Sidecar runs in Safari while Claude Code stays on the PC. You can watch activity, explore the room and replay work from your phone. All controls are read-only.
 
 1. Connect the iPhone and PC to the same trusted home network. Keep the PC awake with Sidecar running.
-2. On Windows, double-click **Connect iPhone.cmd** or select the phone icon in Sidecar. If the window is narrow, use **Settings → Connect phone**.
+2. Select the phone icon in Sidecar or choose **Connect iPhone** from the Windows tray menu. If the window is narrow, use **Settings → Connect phone**.
 3. Choose the connection that reaches your phone. Sidecar follows the latest session by default. Clear **Show names and task text** to strip identifying labels on the PC. Select **Include other recent sessions** only if you want to browse history on the phone.
 4. Click **Show pairing code**. On iPhone, [open Camera in Photo mode, point it at the code and tap the link](https://support.apple.com/en-ie/guide/iphone/iphe8bda8762/27/ios/27). Keep the code and link private. The invitation works once and expires in five minutes.
 5. Keep the Safari tab open. Tap a worker for details, swipe to orbit, pinch to zoom or try **Views → Walk** and use the thumbstick. Swipe down on a panel heading to dismiss it. Rotate the phone for a wide view of the room. Use **Recap** and the bell to review the sessions you shared. Keep the tab visible for live updates.
@@ -93,7 +110,7 @@ Counts reflect a **recent window**. At startup the reader samples up to 8 MiB pe
 
 Questions and errors recorded in transcripts work by default. For permission dialogs that don't appear in the transcript, an optional [Claude Code Notification hook](https://code.claude.com/docs/en/hooks#notification) can send a short signal while Sidecar is running.
 
-1. Double-click **Show optional hook.cmd** or run `node hook-settings.js`. This prints a configuration example for your local paths, assuming Claude's Bash command hook shell.
+1. With the EXE, open the current version folder under `%LOCALAPPDATA%\Sidecar\app` and run `.\node.exe hook-settings.js` in PowerShell. From source, double-click **Show optional hook.cmd** or run `node hook-settings.js`. This prints a configuration example for your local paths, assuming Claude's Bash command hook shell.
 2. If you want these alerts, merge the printed Notification entry into your Claude Code settings. Preserve any existing settings and hooks. Review it in Claude Code's `/hooks` menu. Restart Claude Code if needed.
 3. Remove only the Sidecar entry to disable it. Regenerate the paths if you move this folder or change Node installations.
 
@@ -104,11 +121,13 @@ The hook forwards only the session identifier and a fixed notification category 
 - **No activity** — check that the session is writing local JSONL records. Select Live to leave a pinned session or replay. If port 47831 is occupied by a different application, free that port before starting Sidecar.
 - **Disconnected** — reopen the launcher. If a display was suspended for several minutes, refresh it after the server starts.
 - **Activity monitor without 3D** — check that WebGL 2 and graphics acceleration are available in your browser. Use an up-to-date Edge or Chrome window.
-- **The launcher cannot find Node** — install Node.js 22+ or point PATH at an existing Node runtime.
+- **The source launcher cannot find Node** — use the Windows EXE or install Node.js 22+ to run from source.
 - **Mini monitor won't open** — use the button in the desktop browser and check whether popups are blocked. The floating mode depends on browser support.
 - **Counts look different from a full project log** — reports reflect the selected range of loaded events. One failed test command and a successful rerun both count. The latest result appears alongside the totals.
 
 ## Development
+
+- [Build and verify the Windows EXE](windows/README.md) using the pinned runtime and an explicit list of packaged files.
 
 - `node --test tests/*.test.js` runs parser, replay, server and pairing tests with no dependencies.
 - `npm run test:browser` runs four optional integration tests with Playwright, WebKit and either Edge on Windows or Playwright Chromium elsewhere. To prepare a development checkout, use `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium webkit`.
