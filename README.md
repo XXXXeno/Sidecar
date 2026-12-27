@@ -26,6 +26,8 @@ To use a browser tab, run `node launch.js --browser`. To see server messages, ru
 
 **Keep a small window nearby.** Press **M** to toggle the mini monitor. In browsers with [Document Picture-in-Picture](https://developer.mozilla.org/en-US/docs/Web/API/Document_Picture-in-Picture_API), it floats above your editor. Other browsers open a regular popup. Select a worker to inspect the desk in the main window.
 
+**Use a second monitor.** Press **H** to hide controls. If supported, choose **Settings → Keep screen awake** for 30 minutes to four hours. This optional [screen wake lock](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API) can delay automatic locking. It runs only while the main desktop window is visible and ends on reload or close. The timer keeps counting while the window is hidden. Normal power settings apply by default.
+
 **See what needs you.** Press **N** or click the bell. Prompts and recent failures across sessions stay visible even when a different session is pinned. Select one to jump to the relevant desk. Respond in Claude Code.
 
 **Choose when to be interrupted.** Desktop alerts start off. Choose a level in the bell panel to receive [browser notifications](https://developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static) for questions, errors or finished replies. They omit file names and task text. Keep Sidecar running. Permission dialogs can require the [optional hook](#optional-permission-notifications).
@@ -36,7 +38,7 @@ To use a browser tab, run `node launch.js --browser`. To see server messages, ru
 
 - **Before you leave**, press **R** and choose **Mark reviewed**. The Recap badge counts new events for that session. You can undo the most recent mark in the panel.
 - **When you return**, choose **Since review** to see confirmed edits, recorded line changes, failures and the latest test, build and lint results. You can also review the latest request, the last 15 minutes or all loaded records.
-- **Inspect a change** by clicking a result or file. The office pauses at that moment in replay. Press **Space** to continue, scrub the timeline or step one event at a time. Replay compresses long gaps.
+- **Inspect a change** by clicking a result or file. The office pauses at that moment in replay. Press **Space** to continue, scrub the timeline or step one event at a time. Replay compresses long gaps. Pausing on a real event holds your place when new activity arrives. **Live** lights up so you can catch up when ready. An uninterrupted replay returns automatically when fresh activity comes in. A pinned session follows only its own updates.
 - **Find a specific action** with **/**. Search by worker, tool, file or outcome. For example, try `test failed` or `Scout read`. Search covers all loaded events. Use **Show older events** for more results.
 - **Copy recap** puts a plain-text summary on your clipboard. Turn on Privacy mode first to omit project and file names. If the browser restricts clipboard access, Sidecar shows selectable text.
 

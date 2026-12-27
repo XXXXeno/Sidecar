@@ -1,4 +1,5 @@
 import { icon } from './icons.js'
+import { screenTimes } from './display.js'
 import { dateTime, ago, stamp, duration, action, role, alertModes, activeModes, writes } from './model.js'
 export const esc = (s) =>
   String(s ?? '').replace(
@@ -102,8 +103,8 @@ function changed(all, hidden) {
     .map((e) => row(e.file, e.worker.name + ' · ' + dateTime(e.t), 'file', '', delta(e)))
     .join('')
 }
-function settings(opts, online, count, unavailable, remote, touch, locked) {
-  function choice(key, name, values) {
+function settings(opts, online, count, unavailable, remote, touch, locked, screen) {
+  function choice(key, name, values, selected = opts[key]) {
     return (
       '<div class="option"><label for="' +
       key +
@@ -117,7 +118,7 @@ function settings(opts, online, count, unavailable, remote, touch, locked) {
       Object.entries(values)
         .map(
           ([id, v]) =>
-            '<option value="' + id + '" ' + (opts[key] === id ? 'selected' : '') + '>' + v + '</option>',
+            '<option value="' + id + '" ' + (selected === id ? 'selected' : '') + '>' + v + '</option>',
         )
         .join('') +
       '</select></div>'
@@ -151,6 +152,12 @@ function settings(opts, online, count, unavailable, remote, touch, locked) {
     toggle('large', 'Large labels') +
     toggle('reduced', 'Reduce motion') +
     toggle('conserve', 'Save power when idle') +
+    (screen
+      ? choice('screenTime', 'Keep screen awake', screenTimes, String(screen.minutes)) +
+        '<p id="screenState" role="status">' +
+        esc(screen.message) +
+        '</p>'
+      : '') +
     (locked
       ? empty('The PC has hidden project names, file names and task text.')
       : toggle('masked', 'Privacy mode')) +
@@ -240,7 +247,10 @@ function settings(opts, online, count, unavailable, remote, touch, locked) {
 export function panel(key, ctx) {
   const { data, now, session, opts, online, count, issue, who, filter, replaying } = ctx
   if (key === 'settings')
-    return ['Settings', settings(opts, online, count, issue, ctx.remote, ctx.touch, ctx.locked)]
+    return [
+      'Settings',
+      settings(opts, online, count, issue, ctx.remote, ctx.touch, ctx.locked, ctx.screen),
+    ]
   if (key === 'cameras')
     return [
       'Views',

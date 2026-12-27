@@ -42,6 +42,21 @@ body.touch #logSearch {
   }
 }
 
+#settings.awake {
+  color: #ffce92;
+  border-color: #ffb16d99;
+  box-shadow: inset 0 0 16px #ff943626;
+}
+#live.fresh {
+  color: #8ef8da;
+  background: #46e5b921;
+  box-shadow: inset 0 0 0 1px #66eacc66;
+}
+#live.fresh .dot {
+  box-shadow:
+    0 0 0 3px #75f9ce30,
+    0 0 8px #75f9ce80;
+}
 #mini.chosen {
   color: var(--mint);
   border-color: #55d4b578;

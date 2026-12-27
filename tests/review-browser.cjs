@@ -60,6 +60,20 @@ async function check() {
     })
     await page.addInitScript(() => {
       window.notices = []
+      window.screenRequests = []
+      Object.defineProperty(navigator, 'wakeLock', {
+        value: {
+          request: async (type) => {
+            const lock = new EventTarget()
+            lock.release = async () => {
+              lock.released = true
+              lock.dispatchEvent(new Event('release'))
+            }
+            window.screenRequests.push({ type, lock })
+            return lock
+          },
+        },
+      })
       window.askCount = 0
       window.Notification = class {
         static permission = 'default'
@@ -87,6 +101,24 @@ async function check() {
     const waitSelector = (q) => page.locator(q).first().waitFor()
     await page.goto(url)
     await page.locator('#loading').waitFor({ state: 'hidden' })
+    await click('#settings')
+    assert.equal(await page.inputValue('#screenTime'), '0')
+    assert.equal(await page.evaluate(() => window.screenRequests.length), 0)
+    await page.selectOption('#screenTime', '60')
+    await waitSelector('#settings.awake')
+    await see('Screen awake until')
+    assert.equal(await page.evaluate(() => window.screenRequests[0].type), 'screen')
+    assert.doesNotMatch(
+      await page.evaluate(() => localStorage.getItem('sidecar-preferences')),
+      /screenTime/,
+    )
+    await click('#close')
+    await click('#settings')
+    assert.equal(await page.inputValue('#screenTime'), '60')
+    await page.selectOption('#screenTime', '0')
+    assert.equal(await page.evaluate(() => window.screenRequests[0].lock.released), true)
+    await click('#close')
+    console.log('Screen timer is opt-in, window-only and cancellable')
     await click('#tryDemo')
     await waitSelector('body.demo #player')
     await click('#play')
@@ -220,7 +252,22 @@ async function check() {
     await see('Test command failed')
     assert.equal(await page.locator('#panelBody .moment').count(), 1)
     await capture('search')
+    await click('#panelBody .moment')
+    await waitSelector('#player')
+    const stoppedAt = await text('#playTime')
+    log(second, call(Date.now(), 'AskUserQuestion', 'away'))
+    await waitSelector('#alerts.waiting')
+    assert.equal(await page.locator('#live.fresh').count(), 0)
+    await waitSelector('#player')
+    log(first, call(Date.now(), 'Read', 'look', { file_path: 'fresh.html' }))
+    await waitSelector('#live.fresh')
+    assert.equal(await text('#playTime'), stoppedAt)
+    await click('#exitReplay')
+    await click('#nav-activity')
+    await see('fresh.html')
     await click('#close')
+    assert.equal(await page.locator('#live.fresh').count(), 0)
+    console.log('Paused replay holds position during live activity and respects pinned sessions')
     await click('.name')
     await click('[data-do=person-events]')
     assert.equal(await page.inputValue('#activityQuery'), 'Claude')

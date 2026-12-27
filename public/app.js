@@ -15,6 +15,7 @@ import { recapPanel, inboxPanel, sessionRows } from './review.js'
 import { askAlerts, desktopAlerts, permission } from './alerts.js'
 import { demoSession } from './demo.js'
 import { miniMonitor } from './mini.js'
+import { screenTimer } from './display.js'
 
 const $ = (id) => document.getElementById(id)
 const controls = [
@@ -84,6 +85,17 @@ let inbox = overview([], Date.now()),
   undoReview,
   permissionError = false
 const popups = remote ? null : desktopAlerts(jumpTo)
+const display = remote
+  ? null
+  : screenTimer(navigator.wakeLock, document, (current) => {
+      $('settings').classList.toggle('awake', current.active)
+      $('settings').title = current.active ? 'Settings · ' + current.message : 'Settings'
+      if ($('screenTime')) {
+        $('screenTime').value = String(current.minutes)
+        $('screenState').textContent = current.message
+      }
+    })
+if (display) window.addEventListener('pagehide', () => display.set(0))
 const mini = remote
   ? null
   : miniMonitor({
@@ -558,10 +570,18 @@ function updateNav() {
   $('walkHelp').hidden = view !== 'walk' || !!drawer
   $('live').classList.toggle('on', !replay)
   $('live').classList.toggle('off', !online || !!source.issue)
+  $('live').classList.toggle('fresh', online && !!replay?.fresh)
+  $('live').title = replay?.fresh
+    ? 'New events are waiting · Return to live'
+    : 'Follow live Claude Code sessions'
   document.body.classList.toggle('demo', !!replay?.session.demo)
   $('replay').querySelector('span').textContent = replay?.session.demo ? 'Demo' : 'Replay'
   updateSignals()
   $('liveText').textContent = !online ? 'Offline' : source.issue ? 'Waiting' : 'Live'
+  $('live').setAttribute(
+    'aria-label',
+    replay?.fresh && online ? 'Live · New activity available' : $('liveText').textContent,
+  )
   $('replay').classList.toggle('on', !!replay)
   $('live').setAttribute('aria-pressed', String(!replay))
   $('replay').setAttribute('aria-pressed', String(!!replay))
@@ -623,6 +643,7 @@ function updatePanel(reset = false) {
             opts: source.restricted ? { ...opts, masked: true } : opts,
             remote,
             locked: source.restricted,
+            screen: display?.state(),
             touch: touch || compact.matches,
             online,
             count: source.sessions.length,
@@ -773,13 +794,20 @@ async function poll() {
     if (r.status !== 304) {
       if (!r.ok) throw Error('Local reader unavailable')
       const next = await r.json()
-      const latest = next.sessions[0]?.last
-      if (replay && latest > seen && Date.now() - latest < 10000 && (seen || apiReady)) {
-        replay = null
-        pinned = ''
-        notify('New Claude Code activity · Back to live')
+      const fixed = pinned && !replay?.session.demo
+      const latest = fixed ? next.sessions.find((s) => s.id === pinned)?.last : next.sessions[0]?.last
+      const previous = fixed ? source.sessions.find((s) => s.id === pinned)?.last : seen
+      if (replay && latest > (previous || 0) && Date.now() - latest < 10000 && apiReady) {
+        if (!replay.session.demo && (!replay.playing || replay.fresh)) {
+          if (!replay.fresh) notify('New activity · Select Live to catch up')
+          replay.fresh = true
+        } else {
+          replay = null
+          if (!fixed) pinned = ''
+          notify('New Claude Code activity · Back to live')
+        }
       }
-      seen = latest || seen
+      seen = next.sessions[0]?.last || seen
       source = next
       if (!remote)
         popups.refresh(overview(next.sessions, Date.now(), true), Date.now(), opts.notifications)
@@ -990,6 +1018,10 @@ $('space').addEventListener('click', (e) => {
 $('panelBody').addEventListener('change', async (e) => {
   const el = e.target,
     key = el.dataset.option
+  if (el.id === 'screenTime') {
+    await display?.set(el.value)
+    return
+  }
   if (el.id === 'notifyLevel' && !remote) {
     const value = el.value
     el.disabled = true
