@@ -49,6 +49,7 @@ async function check() {
       '/app.js',
       '/demo.js',
       '/office.js',
+      '/timing.js',
       '/vendor/three.module.min.js',
       '/mini.css',
       '/share.js',

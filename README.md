@@ -86,7 +86,7 @@ Use **Stop sharing** on the PC or **Settings → Disconnect phone** on the phone
 - **Director** moves between workers and the full room. **Lounge** shows resting agents and the studio cat.
 - **Team** lists agents for the selected session. The nicknames are assigned locally. Additional workers can be brought to a desk by selecting them.
 - **Board** shows task and to-do updates, confirmed changed files and recorded line counts. Without a task list, it shows worker statuses. **Activity** filters recent events by edits, tests and errors.
-- **Settings** controls lighting, graphics, motion, labels and privacy. Eco limits rendering to 20 fps. Save power when idle lowers it to 10 fps after 20 seconds without interaction in a quiet office. A tall display shows a recent-activity strip in Office view.
+- **Settings** controls lighting, graphics, motion, labels and privacy. On a PC, walking, turning, dragging and zooming follow your display’s refresh rate. While you watch, Eco targets 20 fps, Balanced 30 fps and High 60 fps. Save power when idle lowers the target to 10 fps after 20 seconds without interaction in a quiet office. A tall display shows a recent-activity strip in Office view.
 - **1**, **2**, **3** inspect the center, left and right desks. **H** toggles ambient view. **Space** toggles replay. **Esc** dismisses the current view. Use **F** for full screen.
 
 ## What the office can see

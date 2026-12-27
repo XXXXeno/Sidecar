@@ -31,6 +31,7 @@ public/share.js
 public/skyline.js
 public/style.css
 public/sync.js
+public/timing.js
 public/touch-icon.png
 public/vendor/MANROPE-LICENSE.txt
 public/vendor/QRCODE-LICENSE.txt

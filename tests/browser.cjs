@@ -36,6 +36,30 @@ async function check() {
     const overlay = (txt) => page.locator('#side').getByText(txt, { exact: false }).first().waitFor()
     const see = (txt) => page.locator('#labels').getByText(txt, { exact: false }).first().waitFor()
     const key = (k) => page.keyboard.press(k)
+    // Compare actual draws to browser callbacks, without assuming a particular GPU or monitor speed.
+    const everyRefresh = async (action) => {
+      const missed = await page.evaluate(async () => {
+        const gl = document.getElementById('scene').getContext('webgl2')
+        const original = gl.drawElements
+        let drawn = false,
+          skipped = 0
+        gl.drawElements = function (...args) {
+          drawn = true
+          return original.apply(this, args)
+        }
+        try {
+          for (let i = 0; i < 10; i++) {
+            drawn = false
+            await new Promise(requestAnimationFrame)
+            if (!drawn) skipped++
+          }
+          return skipped
+        } finally {
+          delete gl.drawElements
+        }
+      })
+      assert.equal(missed, 0, action + ' should draw every browser refresh')
+    }
     const stamp = Date.now() - 25000
     const rec = (t, type, fields) => ({
       type,
@@ -139,11 +163,18 @@ async function check() {
     await click('#pref-large')
     await click('#close')
     console.log('Panels, assignments, change counts and privacy OK')
+    await wait(880)
+    await page.mouse.move(250, 570)
+    await page.mouse.down()
+    await page.mouse.move(347, 533, { steps: 6 })
+    await everyRefresh('Office drag')
+    await page.mouse.up()
     await click('#nav-lounge')
     await page.getByText('On break').first().waitFor()
     await click('#nav-walk')
     await page.keyboard.down('w')
-    await wait(270)
+    await wait(420)
+    await everyRefresh('Walking')
     await page.keyboard.up('w')
     await page.mouse.move(670, 425)
     await page.mouse.down()

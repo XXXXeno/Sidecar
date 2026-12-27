@@ -148,6 +148,11 @@ function settings(opts, online, count, unavailable, remote, touch, locked, scree
       balanced: 'Balanced · 30 fps',
       sharp: 'High · 60 fps',
     }) +
+    (touch
+      ? ''
+      : empty(
+          'These frame rates apply while watching. Camera controls follow your display’s refresh rate.',
+        )) +
     toggle('labels', 'Nameplates') +
     toggle('large', 'Large labels') +
     toggle('reduced', 'Reduce motion') +

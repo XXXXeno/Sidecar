@@ -5,6 +5,7 @@ import { makeRoom } from './room.js'
 import { makeDesk } from './desk.js'
 import { robot } from './robot.js'
 import { skyline } from './skyline.js'
+import { frameClock, frameLimit } from './timing.js'
 
 export function office(canvas, actions) {
   const handheld = document.body.classList.contains('touch')
@@ -87,6 +88,14 @@ export function office(canvas, actions) {
     drag = null,
     autoTime = -100,
     shot = 0
+  const due = frameClock()
+  let inputUntil = 0,
+    transitionUntil = 0
+  // A short grace period includes the last event even if the pointer was
+  // released before the next refresh, and covers trackpad wheel events.
+  function steering() {
+    inputUntil = performance.now() + 130
+  }
   const keys = new Set()
   const pointers = new Map()
   const stick = document.getElementById('joystick')
@@ -126,6 +135,7 @@ export function office(canvas, actions) {
     stick.addEventListener(key, releaseStick)
   function resetTouch() {
     keys.clear()
+    inputUntil = 0
     drag = null
     pinch = 0
     pointers.clear()
@@ -200,8 +210,10 @@ export function office(canvas, actions) {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (pointers.size >= 2) {
       const span = separation()
-      if (mode === 'office' && !drawer && pinch > 0 && span > 0)
+      if (mode === 'office' && !drawer && pinch > 0 && span > 0) {
+        steering()
         zoom = clamp((zoom * pinch) / span, 0.38, 1.22)
+      }
       pinch = span
       return
     }
@@ -213,6 +225,7 @@ export function office(canvas, actions) {
       dy = e.clientY - drag.y
     if (!drag.moved && Math.hypot(dx, dy) < 4) return
     drag.moved = true
+    if (mode === 'walk' || mode === 'office') steering()
     if (mode === 'walk') {
       yaw += dx * 0.0045
       pitch = clamp(pitch + dy * 0.004, -1.15, 1.08)
@@ -245,6 +258,7 @@ export function office(canvas, actions) {
     'wheel',
     (e) => {
       if (mode === 'office' && !drawer) {
+        steering()
         zoom = clamp(zoom * Math.exp(e.deltaY * 0.0008), 0.54, 1.22)
         e.preventDefault()
       }
@@ -276,6 +290,7 @@ export function office(canvas, actions) {
       ].includes(e.code)
     ) {
       keys.add(e.code)
+      steering()
       e.preventDefault()
     }
   })
@@ -317,7 +332,7 @@ export function office(canvas, actions) {
     )
     fov = 68
   }
-  function view(dt) {
+  function view(dt, manual) {
     const a = camera.aspect
     const h = Math.max(5.86, 10.59 / a)
     const pad =
@@ -380,7 +395,7 @@ export function office(canvas, actions) {
       )
     }
     const f =
-      initial || settings.reduced
+      initial || settings.reduced || manual
         ? 1
         : 1 - Math.exp(-dt * (mode === 'walk' ? 15 : mode === 'director' ? 2.04 : 6.33))
     initial = false
@@ -406,22 +421,25 @@ export function office(canvas, actions) {
     window.addEventListener(type, wake, { passive: true })
   function tick(ms) {
     requestAnimationFrame(tick)
+    if (document.hidden || !linkGate.hidden) return
+    const manual =
+      (mode === 'office' || mode === 'walk') &&
+      (ms < inputUntil || drag?.moved || (mode === 'walk' && (keys.size > 0 || stickId !== null)))
+    const active = !!manual || !!drag || ms < transitionUntil
     const idle =
       settings.conserve &&
       !drag &&
       (mode === 'office' || mode === 'desk' || mode === 'board') &&
       ms - interacted > 20000 &&
       seats.every((w) => ['idle', 'off', 'quiet'].includes(w.mode))
-    const fps = idle
-      ? 10
-      : settings.reduced
-        ? 12
-        : settings.quality === 'eco'
-          ? 20
-          : settings.quality === 'sharp' || mode === 'walk' || drag
-            ? 60
-            : 30
-    if (document.hidden || !linkGate.hidden || ms - last < 1000 / fps - 1.4) return
+    const fps = frameLimit({
+      handheld,
+      active,
+      idle,
+      reduced: settings.reduced,
+      quality: settings.quality,
+    })
+    if (!due(ms, fps)) return
     const dt = Math.min(idle ? 0.125 : 0.095, (ms - last) * 0.001)
     last = ms
     time += dt
@@ -435,7 +453,7 @@ export function office(canvas, actions) {
     ambient.intensity = 1.15 + 0.65 * daylight
     sun.intensity = 1.29 + 0.42 * daylight
     rim.intensity = 1.97 + daylight
-    view(dt)
+    view(dt, manual)
     room.animate(t)
     desks.forEach((desk, i) => {
       desk.animate(t, dt, seats[i], hover === i || (focus === i && mode === 'desk'), at)
@@ -491,6 +509,7 @@ export function office(canvas, actions) {
     mode(next, i = -1) {
       resetTouch()
       wake()
+      transitionUntil = performance.now() + (next === 'walk' ? 340 : 820)
       mode = next
       focus = i
       hover = -1
@@ -516,8 +535,10 @@ export function office(canvas, actions) {
     },
     highlight,
     configure(opts) {
+      if (settings.angle !== opts.angle) transitionUntil = performance.now() + 820
+      const resizeNeeded = settings.quality !== opts.quality
       Object.assign(settings, opts)
-      resize()
+      if (resizeNeeded) resize()
     },
   }
 }
